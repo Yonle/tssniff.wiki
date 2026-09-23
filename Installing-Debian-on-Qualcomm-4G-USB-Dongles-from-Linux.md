@@ -84,7 +84,33 @@ sudo systemctl enable --now docker
 
 ---
 
-# 2. Prepare the EDL container
+# 2. Obtain the Debian image (OpenStick-Builder)
+
+The firmware used in the flashing steps below is produced by **[LongQT-sea/OpenStick-Builder](https://github.com/LongQT-sea/OpenStick-Builder)**. It uses the precompiled postmarketOS kernel for MSM8916 devices and generates a ready-to-flash Debian image.
+
+The easiest way to get the firmware is to download the pre-built release from the GitHub releases page:
+
+**https://github.com/LongQT-sea/OpenStick-Builder/releases/tag/v1.2**
+
+Download the release artifact (a `.zip` file) and extract it. The extracted `files/` directory contains everything needed for flashing:
+
+```text
+gpt_both0.bin
+aboot.mbn
+hyp.mbn
+rpm.mbn
+sbl1.mbn
+tz.mbn
+boot.bin
+rootfs.bin
+```
+
+> [!NOTE]
+> If you need to customize the image (add/remove packages), you can build it yourself by forking the repository and running the **Build** workflow on GitHub Actions. Edit `scripts/setup.sh` to change the package set, then download the resulting artifact. For a fully local build on Ubuntu 22.04, see the repository's build instructions. Most users do not need this — the release artifact works out of the box.
+
+---
+
+# 3. Prepare the EDL container
 
 Create a directory that will be shared between Linux and the container.
 
@@ -126,7 +152,7 @@ Therefore, files placed in `$HOME/shared` from Linux can be accessed as `/mnt/<f
 
 ---
 
-# 3. Install EDL USB permissions
+# 4. Install EDL USB permissions
 
 Copy the driver's files out of the container:
 
@@ -154,20 +180,20 @@ If either module is not currently loaded, `modprobe -r` may simply report an err
 
 > [!NOTE]
 > Some Linux systems, especially Fedora/RHEL-derived systems, may have `ModemManager` attempting to claim the device. If EDL cannot communicate with the dongle, temporarily stop `ModemManager` and try again.
-
-For example:
-
-```bash
-sudo systemctl stop ModemManager
-```
-
-The upstream EDL project specifically recommends preventing `ModemManager` from interfering with EDL devices.
+>
+> ```bash
+> sudo systemctl stop ModemManager
+> ```
+>
+> The upstream EDL project specifically recommends preventing `ModemManager` from interfering with EDL devices.
 
 ---
 
-# 4. Enter Qualcomm EDL mode
+# 5. Enter Qualcomm EDL mode
 
-There are several ways to enter EDL. **Use the method appropriate for your exact device.**
+There are several ways to enter EDL. **Use the method appropriate for your exact device.** The postmarketOS wiki maintains a device-specific guide for the Zhihe series:
+
+**https://wiki.postmarketos.org/wiki/Zhihe_series_LTE_dongles_(generic-zhihe)#How_to_enter_flash_mode**
 
 ## Method A: ADB from the stock firmware
 
@@ -200,8 +226,6 @@ The device should disconnect from its normal USB interface and reappear as a Qua
 > [!IMPORTANT]
 > The `/usbdebug.html` method is firmware-specific. A blank page or a different web interface does not mean the device supports this procedure.
 
----
-
 ## Method B: Hardware EDL entry
 
 Some UZ801 devices can be placed into EDL by briefly shorting the USB **D+** line to ground shortly after boot.
@@ -223,219 +247,9 @@ lsusb
 
 ---
 
-# 5. Start the EDL container
+# 6. Copy the firmware files into the shared directory
 
-Once the dongle is in EDL mode:
-
-```bash
-docker start edl
-```
-
-Enter the container:
-
-```bash
-docker exec -it edl su -l
-```
-
-Then:
-
-```bash
-cd /mnt
-```
-
-From this point onward, the EDL commands in this guide are executed **inside the container**.
-
-You can verify that the EDL tool is available:
-
-```bash
-edl --help
-```
-
-The upstream EDL tool provides commands for reading partitions, writing partitions, erasing partitions, dumping the complete flash, printing the GPT, and resetting the device.
-
----
-
-# 6. Back up the entire eMMC
-
-This should be the **first operation that writes nothing to the device**.
-
-Run:
-
-```bash
-edl rf /mnt/orig_fw.bin
-```
-
-`rf` means read the complete flash into a single file.
-
-On a device with approximately 4 GB of eMMC, expect the resulting file to be around that size.
-
-This may take a while.
-
-When finished, exit the container:
-
-```bash
-exit
-```
-
-The backup should now exist on the host:
-
-```text
-$HOME/shared/orig_fw.bin
-```
-
-Verify that it exists:
-
-```bash
-ls -lh "$HOME/shared/orig_fw.bin"
-```
-
-> [!IMPORTANT]
-> Keep this file somewhere safe.
->
-> Ideally, make another copy somewhere outside the computer being used for flashing.
-
----
-
-# 7. Back up device-specific partitions
-
-The complete eMMC image is useful for recovery, but the following partitions also need to be saved individually because they contain device-specific data:
-
-```text
-fsc
-fsg
-modem
-modemst1
-modemst2
-persist
-sec
-```
-
-Return to the EDL container:
-
-```bash
-docker exec -it edl su -l
-cd /mnt
-```
-
-Then:
-
-```bash
-for n in fsc fsg modem modemst1 modemst2 persist sec; do
-    edl r "$n" "$n.bin"
-done
-```
-
-You should now have:
-
-```text
-/mnt/
-├── orig_fw.bin
-├── fsc.bin
-├── fsg.bin
-├── modem.bin
-├── modemst1.bin
-├── modemst2.bin
-├── persist.bin
-└── sec.bin
-```
-
-These files should come from **the same physical device** being flashed.
-
-> [!CAUTION]
-> Do not restore another person's `modemst`, `persist`, `fsg`, or similar calibration partitions onto your device.
->
-> They may contain device-specific radio/calibration information.
-
----
-
-# 8. Inspect the partition table
-
-Before changing anything, it can be useful to inspect the existing GPT:
-
-```bash
-edl printgpt
-```
-
-This is particularly useful when working with a device whose partition layout is not documented.
-
-Compare the output with the firmware you intend to install.
-
-> [!IMPORTANT]
-> The partition list in this guide is based on the UZ801/MSM8916-style firmware workflow. A different device may use different names or a different layout.
-
----
-
-# 9. Install the replacement `aboot`
-
-Place the appropriate `aboot.mbn` inside the shared directory.
-
-For example:
-
-```text
-$HOME/shared/aboot.mbn
-```
-
-Inside the EDL container:
-
-```bash
-cd /mnt
-```
-
-Write it:
-
-```bash
-edl w aboot /mnt/aboot.mbn
-```
-
-This replaces the existing Android bootloader with the bootloader supplied by the Linux firmware project.
-
-> [!WARNING]
-> **Do not use an arbitrary `aboot.mbn`.**
->
-> The bootloader must be intended for the target SoC/device family. A bootloader made for another Qualcomm device is not interchangeable merely because both devices use EDL.
-
----
-
-# 10. Enter fastboot
-
-For the UZ801/MSM8916 workflow documented by OpenStick projects, the next step is:
-
-```bash
-edl e boot
-```
-
-followed by:
-
-```bash
-edl reset
-```
-
-The purpose of erasing `boot` here is not to install Linux yet. On this device family, the modified bootloader uses the missing/erased `boot` partition to enter fastboot instead of attempting to boot the normal OS. This sequence is explicitly used by UZ801/OpenStick flashing projects.
-
-After the reset, the USB device should change from EDL to fastboot.
-
-Check from another terminal:
-
-```bash
-fastboot devices
-```
-
-You should see a device listed.
-
-> [!NOTE]
-> `edl e boot` is an **erase command**. `e` means erase a partition in EDL; it is not a generic EDL command meaning "enter fastboot." It is being used here as a device-specific bootloader transition mechanism.
-
----
-
-# 11. Flash the new GPT
-
-Place the firmware files inside:
-
-```text
-$HOME/shared/
-```
-
-For the example Debian image, the files are expected to include:
+Copy the firmware files produced by OpenStick-Builder (extracted from the release zip) into `$HOME/shared/` on the host. The expected files are:
 
 ```text
 gpt_both0.bin
@@ -448,7 +262,70 @@ boot.bin
 rootfs.bin
 ```
 
-Then flash the partition table:
+Inside the container, these are visible at `/mnt/`.
+
+---
+
+# 7. Run all EDL commands
+
+Once the dongle is in EDL mode, start the container and run the complete EDL sequence in one go.
+
+> [!IMPORTANT]
+> The first block reads from the device. **Do not skip it.** The backups it produces are the only way to recover the device if something later goes wrong.
+>
+> If the backup files already exist in `$HOME/shared/`, the `edl rf` and `edl r` commands below will overwrite them. Move or rename them first if you want to keep them.
+
+```bash
+docker start edl
+
+docker exec -it edl su -l -c '
+cd /mnt
+
+# Inspect the existing partition table
+edl printgpt
+
+# Full eMMC backup
+edl rf /mnt/orig_fw.bin
+
+# Per-partition backups of device-specific data
+for n in fsc fsg modem modemst1 modemst2 persist sec; do
+    edl r "$n" "$n.bin"
+done
+
+# Write the replacement bootloader
+edl w aboot /mnt/aboot.mbn
+
+# Erase boot and reset to transition into fastboot
+edl e boot
+edl reset
+'
+```
+
+The purpose of erasing `boot` is not to install Linux yet. On this device family, the modified bootloader uses the missing/erased `boot` partition to enter fastboot instead of attempting to boot the normal OS.
+
+After the reset, the USB device should change from EDL to fastboot.
+
+Check from the host:
+
+```bash
+fastboot devices
+```
+
+You should see a device listed.
+
+> [!WARNING]
+> **Do not use an arbitrary `aboot.mbn`.**
+>
+> The bootloader must be intended for the target SoC/device family. The `aboot.mbn` from OpenStick-Builder is built for MSM8916 and is the correct one to use.
+
+> [!CAUTION]
+> Do not restore another person's `modemst`, `persist`, `fsg`, or similar calibration partitions onto your device. They may contain device-specific radio/calibration information.
+
+---
+
+# 8. Flash the new GPT
+
+From the host machine (not inside the container), where `fastboot` is available:
 
 ```bash
 fastboot flash partition gpt_both0.bin
@@ -461,9 +338,7 @@ fastboot flash partition gpt_both0.bin
 
 ---
 
-# 12. Flash the bootloader components
-
-Flash the required bootloader partitions:
+# 9. Flash the bootloader components
 
 ```bash
 fastboot flash aboot aboot.mbn
@@ -473,33 +348,18 @@ fastboot flash sbl1 sbl1.mbn
 fastboot flash tz tz.mbn
 ```
 
-These components are specific to the target platform and firmware.
-
 ---
 
-# 13. Flash the Linux kernel and root filesystem
-
-Flash the boot image:
+# 10. Flash the Linux kernel and root filesystem
 
 ```bash
 fastboot flash boot boot.bin
-```
-
-For Debian:
-
-```bash
 fastboot flash rootfs rootfs.bin
 ```
 
-Do not flash a root filesystem or boot image from a different firmware target just because it is also called `rootfs.bin` or `boot.bin`.
-
 ---
 
-# 14. Restore the original device-specific partitions
-
-The custom firmware replaces the operating-system-related parts of the flash, but the original radio/calibration data should remain associated with the device.
-
-Restore the backups made earlier:
+# 11. Restore the original device-specific partitions
 
 ```bash
 for n in fsc fsg modem modemst1 modemst2 persist sec; do
@@ -507,27 +367,21 @@ for n in fsc fsg modem modemst1 modemst2 persist sec; do
 done
 ```
 
-This is why the individual partition backups were made before flashing.
-
 ---
 
-# 15. Reboot
-
-Once all required partitions have been flashed:
+# 12. Reboot
 
 ```bash
 fastboot reboot
 ```
 
-The device should boot the installed Debian image.
-
-The first boot may take longer than a normal boot.
+The device should boot the installed Debian image. The first boot may take longer than a normal boot.
 
 ---
 
-# 16. Debian network configuration
+# 13. Debian network configuration
 
-The following values are for the referenced Debian image and are **not universal defaults for every compatible dongle**.
+The following values are for the Debian image produced by OpenStick-Builder and are **not universal defaults for every compatible dongle**.
 
 | Setting             | Value           |
 | ------------------- | --------------- |
@@ -541,7 +395,74 @@ The `XX` portion of the SSID may depend on the particular image/device configura
 
 ---
 
-# 17. Troubleshooting
+# 14. Post-install: fix the device tree for non-UZ801 boards
+
+The OpenStick-Builder image defaults to the **UZ801 v3** device tree (`yiming-uz801v3`). If your device is not a UZ801, you must change the device tree in `/boot/extlinux/extlinux.conf` to match your board.
+
+Edit the file:
+
+```bash
+sudo nano /boot/extlinux/extlinux.conf
+```
+
+Replace `yiming-uz801v3` with the correct device tree for your board:
+
+| Board | Device tree |
+|---|---|
+| **UZ801** | `yiming-uz801v3` (default, no change needed) |
+| **UF896** | `thwc-uf896` |
+| **UFIxxx** | `thwc-ufi001c` |
+| **JZxxx** | `jz01-45-v33` |
+| **MF800** | `fy-mf800` |
+
+One-line replacements:
+
+```bash
+# UF896
+sudo sed -i 's/yiming-uz801v3/thwc-uf896/' /boot/extlinux/extlinux.conf
+
+# UFIxxx
+sudo sed -i 's/yiming-uz801v3/thwc-ufi001c/' /boot/extlinux/extlinux.conf
+
+# JZxxx
+sudo sed -i 's/yiming-uz801v3/jz01-45-v33/' /boot/extlinux/extlinux.conf
+
+# MF800
+sudo sed -i 's/yiming-uz801v3/fy-mf800/' /boot/extlinux/extlinux.conf
+```
+
+Reboot after making the change. If the device tree is wrong, the device may fail to boot or have non-functional peripherals.
+
+> [!IMPORTANT]
+> The device tree names are taken from the OpenStick-Builder repository. If your board is not listed, check the `dtbs` directory in the repository for the available device trees.
+
+---
+
+# 15. Post-install: update the kernel (optional)
+
+The Debian image from OpenStick-Builder ships with a specific kernel version. To update it to the latest postmarketOS kernel:
+
+1. Browse the postmarketOS mirror for the latest kernel package:
+   **[http://mirror.postmarketos.org/postmarketos/master/aarch64/](http://mirror.postmarketos.org/postmarketos/master/aarch64/)**
+
+2. Look for a file named `linux-postmarketos-qcom-msm8916-<version>.apk`.
+
+3. Download and extract it over the running system:
+
+   ```bash
+   wget -O - http://mirror.postmarketos.org/postmarketos/master/aarch64/linux-postmarketos-qcom-msm8916-6.12.1-r2.apk \
+     | tar xkzf - -C / --exclude=.PKGINFO --exclude=.SIGN* 2>/dev/null
+   ```
+
+   Replace `6.12.1-r2` with the version you downloaded.
+
+4. Reboot.
+
+This is only necessary if you need a newer kernel than what shipped with the image. The image's kernel is already functional.
+
+---
+
+# 16. Troubleshooting
 
 ## EDL does not detect the device
 
@@ -604,7 +525,9 @@ adb reboot edl
 
 ADB support and EDL reboot commands depend on the stock firmware.
 
-Use the device's documented EDL entry method instead.
+Use the device's documented EDL entry method instead. The postmarketOS wiki guide for Zhihe series dongles is the authoritative reference:
+
+**https://wiki.postmarketos.org/wiki/Zhihe_series_LTE_dongles_(generic-zhihe)#How_to_enter_flash_mode**
 
 ---
 
@@ -625,6 +548,14 @@ lsusb
 If the device is still visible as RNDIS device, it has not successfully transitioned out of EDL.
 
 Repeat the bootloader-transition procedure only after checking that `aboot.mbn` and the expected partition layout belong to the target device.
+
+---
+
+## Device does not boot after flashing
+
+The most common cause is a wrong device tree. Check `/boot/extlinux/extlinux.conf` and verify that the devicetree name matches your board. See [step 14](#14-post-install-fix-the-device-tree-for-non-uz801-boards).
+
+If the device tree is correct, re-verify that all partitions were flashed successfully and that the original device-specific partitions were restored.
 
 ---
 
@@ -654,6 +585,7 @@ Before rebooting, make sure you have:
 [ ] fastboot reports the device
 [ ] All intended partitions flashed
 [ ] Original device-specific partitions restored
+[ ] Device tree in /boot/extlinux/extlinux.conf matches the board
 ```
 
 **Do not start writing the eMMC until the backup files exist.**
