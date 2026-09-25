@@ -4,7 +4,7 @@ This guide covers installing `tssniff` on an MSM8916-based 4G USB dongle running
 
 It is written for the Zhihe series dongles (UZ801 v3 and similar), but should also apply to other MSM8916 devices using the same Debian setup.
 
-<img width="960" height="505" alt="image" src="https://github.com/user-attachments/assets/55e6c786-d041-4aad-944f-1c4b7a529026" />
+![Dongle Image](https://github.com/user-attachments/assets/55e6c786-d041-4aad-944f-1c4b7a529026)
 
 > [!CAUTION]
 >
