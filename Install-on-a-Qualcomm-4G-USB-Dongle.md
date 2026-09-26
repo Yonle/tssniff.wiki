@@ -196,7 +196,7 @@ The command must return `cpuidle.off=1`.
 
 If it does not, do not continue until the boot configuration is corrected.
 
-See [[Kernel stability](https://chatgpt.com/c/6ab6ebde-b058-83ec-9b32-9f73a3b10074#kernel-stability)](#kernel-stability) for details about the underlying issue.
+See [Kernel stability](#kernel-stability) for details about the underlying issue.
 
 ## Enable automatic startup
 
