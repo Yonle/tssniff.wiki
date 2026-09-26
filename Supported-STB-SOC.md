@@ -4,4 +4,4 @@ The following is the hardware that i have tested with tssniff:
 |--------|-----|----------|-----|
 |Sunplus|SPHE1509C|Yes|None|
 |Guoxin (Gemini)|GX6701|Yes*|At some point it takes a while for the disk to be loaded|
-|Guoxin (Gemini)|GTB670X|Yes*|At some point it takes a while for the disk to be loaded|
+|Guoxin (Gemini)|GTB670X|Yesn't|Sometime it loads, sometime it doesn't.|
