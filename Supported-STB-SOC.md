@@ -4,3 +4,5 @@ The following is the hardware that i have tested with tssniff:
 |--------|-----|----------|-----|
 |Sunplus|SPHE1509C|Yes|None|
 |Guoxin (Gemini)|GX6701|Yes|None|
+
+*Support is limited to NTFS.
