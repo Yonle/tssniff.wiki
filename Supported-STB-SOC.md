@@ -6,3 +6,5 @@ The following is the hardware that i have tested with tssniff:
 |Guoxin (Gemini)|GX6701|Yes|None|
 |MStar|-|-|-|
 |Montage|-|-|-
+
+(Blanks are untested)
