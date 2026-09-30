@@ -5,6 +5,7 @@ The following is the hardware that i have tested with tssniff:
 |Sunplus|SPHE1509C|Yes|None|
 |Guoxin (Gemini)|GX6701|Yes|None|
 |MStar|-|-|-|
-|Montage|-|-|-
+|Montage (MT)|-|-|-|
+|ALi|-|-|-|
 
 (Blanks are untested)
