@@ -11,8 +11,6 @@ It is written for the Zhihe series dongles (UZ801 v3 and similar), but should al
 > **USB power:** Do not power the LTE dongle directly from the DVB-T2 STB's USB port. The dongle may draw up to approximately 2 A at 5 V, which can exceed the available USB power capacity of some STBs.
 >
 > Use an powered **USB hub**, where the dongle connects to it, and the USB hub connects to the STB instead.
-> 
-> When connecting the externally powered USB hub to the STB, Ensure to **cover the VBUS** (5V!) (first-pin) in the male port of the USB hub before plugging to the STB
 
 ## Requirements
 
